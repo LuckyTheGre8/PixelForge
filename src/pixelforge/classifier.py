@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 from pixelforge.webp_inspect import inspect_webp_file
 
@@ -42,6 +42,11 @@ def _has_meaningful_alpha(img: Image.Image) -> bool:
 
 def _count_sample_colors(img: Image.Image, max_dim: int = 128) -> int:
     """Count unique RGB colors on a bounded thumbnail for fast graphics detection."""
+    if hasattr(img, "draft"):
+        try:
+            img.draft("RGB", (max_dim, max_dim))
+        except Exception:
+            pass
     sample = img.copy()
     sample.thumbnail((max_dim, max_dim), Image.Resampling.NEAREST)
     rgb = sample.convert("RGB")
@@ -55,32 +60,32 @@ def classify_image(path: Path) -> ImageProfile:
     """Inspect and classify an image file as passthrough WebP, animated, graphic, or photo."""
     webp_info = inspect_webp_file(path)
     with Image.open(path) as raw_img:
-        img = ImageOps.exif_transpose(raw_img)
         fmt = (raw_img.format or path.suffix.lstrip(".") or "UNKNOWN").upper()
-        width, height = img.size
-        n_frames = getattr(raw_img, "n_frames", 1)
-        is_animated = bool(getattr(raw_img, "is_animated", False) and n_frames > 1)
-        alpha = _has_meaningful_alpha(img)
-        sample_colors = _count_sample_colors(img)
+        width, height = raw_img.size
 
         if webp_info.requires_passthrough:
             return ImageProfile(
                 format_name=fmt,
-                mode=img.mode,
+                mode=raw_img.mode,
                 width=width,
                 height=height,
-                has_meaningful_alpha=alpha,
-                is_animated=webp_info.is_animated or is_animated,
-                unique_sample_colors=sample_colors,
+                has_meaningful_alpha="A" in raw_img.getbands(),
+                is_animated=webp_info.is_animated,
+                unique_sample_colors=0,
                 category="passthrough_webp",
                 recommended_lossless=not webp_info.is_already_lossy,
                 reason="Existing WebP preserved verbatim to avoid repeated compression",
             )
 
+        n_frames = getattr(raw_img, "n_frames", 1)
+        is_animated = bool(getattr(raw_img, "is_animated", False) and n_frames > 1)
+        alpha = _has_meaningful_alpha(raw_img)
+
         if is_animated:
+            sample_colors = _count_sample_colors(raw_img)
             return ImageProfile(
                 format_name=fmt,
-                mode=img.mode,
+                mode=raw_img.mode,
                 width=width,
                 height=height,
                 has_meaningful_alpha=alpha,
@@ -91,17 +96,44 @@ def classify_image(path: Path) -> ImageProfile:
                 reason="Multi-frame animated image",
             )
 
-        is_palette_or_bilevel = img.mode in {"1", "P", "PA"}
-        is_small_non_jpeg = max(width, height) <= 256 and fmt not in {"JPEG", "JPG"}
-        is_low_color_non_jpeg = sample_colors <= 256 and fmt not in {"JPEG", "JPG"}
-
-        if alpha or is_palette_or_bilevel or is_small_non_jpeg or is_low_color_non_jpeg:
+        if fmt in {"JPEG", "JPG"} and not alpha:
             return ImageProfile(
                 format_name=fmt,
-                mode=img.mode,
+                mode=raw_img.mode,
+                width=width,
+                height=height,
+                has_meaningful_alpha=False,
+                is_animated=False,
+                unique_sample_colors=257,
+                category="photo",
+                recommended_lossless=False,
+                reason="Continuous-tone photographic image",
+            )
+
+        is_palette_or_bilevel = raw_img.mode in {"1", "P", "PA"}
+        is_small_non_jpeg = max(width, height) <= 256 and fmt not in {"JPEG", "JPG"}
+        if alpha or is_palette_or_bilevel or is_small_non_jpeg:
+            return ImageProfile(
+                format_name=fmt,
+                mode=raw_img.mode,
                 width=width,
                 height=height,
                 has_meaningful_alpha=alpha,
+                is_animated=False,
+                unique_sample_colors=0,
+                category="graphic",
+                recommended_lossless=True,
+                reason="Sharp graphics, transparency, or low-color artwork",
+            )
+
+        sample_colors = _count_sample_colors(raw_img)
+        if sample_colors <= 256 and fmt not in {"JPEG", "JPG"}:
+            return ImageProfile(
+                format_name=fmt,
+                mode=raw_img.mode,
+                width=width,
+                height=height,
+                has_meaningful_alpha=False,
                 is_animated=False,
                 unique_sample_colors=sample_colors,
                 category="graphic",
@@ -111,7 +143,7 @@ def classify_image(path: Path) -> ImageProfile:
 
         return ImageProfile(
             format_name=fmt,
-            mode=img.mode,
+            mode=raw_img.mode,
             width=width,
             height=height,
             has_meaningful_alpha=False,

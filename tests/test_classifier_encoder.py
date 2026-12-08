@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PIL import Image, ImageDraw
 
 from pixelforge.classifier import classify_image
@@ -96,3 +97,18 @@ def test_encodes_animated_gif_to_animated_webp(tmp_path: Path) -> None:
     assert result.encoding_mode.startswith("animated_")
     info = inspect_webp_file(out)
     assert info.is_animated is True
+
+
+def test_classifier_fast_paths_skip_color_sampling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _fail_if_called(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("_count_sample_colors should be skipped on fast path")
+
+    jpg = _create_photo_jpeg(tmp_path / "fast_photo.jpg")
+    webp = tmp_path / "fast_webp.webp"
+    Image.new("RGB", (64, 64), (10, 20, 30)).save(webp, format="WEBP", quality=75)
+
+    monkeypatch.setattr("pixelforge.classifier._count_sample_colors", _fail_if_called)
+    assert classify_image(jpg).category == "photo"
+    assert classify_image(webp).category == "passthrough_webp"

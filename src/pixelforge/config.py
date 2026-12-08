@@ -47,8 +47,8 @@ class PixelForgeConfig:
     """Runtime settings for the local PixelForge WebP workflow."""
 
     root_dir: Path = Path(".")
-    lossy_quality: int = 82
-    webp_method: int = 4
+    lossy_quality: int = 75
+    webp_method: int = 2
     debounce_seconds: float = 0.75
     stability_checks: int = 2
     poll_interval_seconds: float = 0.25

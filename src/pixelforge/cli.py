@@ -47,8 +47,14 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--quality",
         type=int,
-        default=82,
-        help="Lossy WebP quality for photographic images (1-100, default: 82).",
+        default=75,
+        help="Lossy WebP quality for photographic images (1-100, default: 75).",
+    )
+    run_parser.add_argument(
+        "--method",
+        type=int,
+        default=2,
+        help="WebP compression effort method (0=fastest, 6=smallest, default: 2).",
     )
     run_parser.add_argument(
         "--debounce",
@@ -73,6 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         config = PixelForgeConfig(
             root_dir=args.root,
             lossy_quality=args.quality,
+            webp_method=args.method,
             debounce_seconds=args.debounce,
         )
         pipeline = PixelForgePipeline(config)

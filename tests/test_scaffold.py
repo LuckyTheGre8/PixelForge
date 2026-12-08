@@ -20,6 +20,10 @@ def test_workflow_paths_creation(tmp_path: Path) -> None:
 
 
 def test_config_validation() -> None:
+    defaults = PixelForgeConfig()
+    assert defaults.lossy_quality == 75
+    assert defaults.webp_method == 2
+
     with pytest.raises(ValueError, match="lossy_quality"):
         PixelForgeConfig(lossy_quality=0)
 

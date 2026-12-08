@@ -49,6 +49,15 @@ def _atomic_write_temp_and_replace(
         raise
 
 
+def _needs_exif_transpose(raw_img: Image.Image) -> bool:
+    """Return True only when EXIF orientation tag (274) indicates non-identity rotation."""
+    try:
+        orientation = raw_img.getexif().get(274, 1)
+        return orientation not in (1, None)
+    except Exception:
+        return False
+
+
 def _encode_static_image(
     staged_path: Path,
     tmp_path: Path,
@@ -57,7 +66,11 @@ def _encode_static_image(
 ) -> None:
     with Image.open(staged_path) as raw_img:
         icc_profile = raw_img.info.get("icc_profile")
-        img = ImageOps.exif_transpose(raw_img)
+        img = (
+            ImageOps.exif_transpose(raw_img)
+            if _needs_exif_transpose(raw_img)
+            else raw_img
+        )
         target_mode = "RGBA" if profile.has_meaningful_alpha else "RGB"
         if img.mode != target_mode:
             img = img.convert(target_mode)

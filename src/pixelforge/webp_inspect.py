@@ -96,6 +96,74 @@ def inspect_webp_bytes(data: bytes) -> WebPInfo:
 
 
 def inspect_webp_file(path: Path) -> WebPInfo:
-    """Inspect a file on disk to determine whether it is lossy/lossless/animated WebP."""
-    data = path.read_bytes()
-    return inspect_webp_bytes(data)
+    """Inspect a WebP container by seeking across RIFF chunk headers without reading payloads."""
+    with path.open("rb") as handle:
+        header = handle.read(12)
+        if len(header) < 12 or header[:4] != b"RIFF" or header[8:12] != b"WEBP":
+            return WebPInfo(
+                is_webp=False,
+                chunks=(),
+                has_lossy_vp8=False,
+                has_lossless_vp8l=False,
+                is_animated=False,
+            )
+
+        handle.seek(0, 2)
+        file_size = handle.tell()
+        riff_size = struct.unpack_from("<I", header, 4)[0]
+        container_end = min(file_size, 8 + riff_size)
+
+        chunk_names: list[str] = []
+        has_lossy = False
+        has_lossless = False
+        is_animated = False
+
+        offset = 12
+        while offset + 8 <= container_end:
+            handle.seek(offset)
+            chunk_hdr = handle.read(8)
+            if len(chunk_hdr) < 8:
+                break
+            fourcc = chunk_hdr[:4].decode("ascii", errors="replace")
+            chunk_size = struct.unpack_from("<I", chunk_hdr, 4)[0]
+            payload_start = offset + 8
+            payload_end = min(payload_start + chunk_size, container_end)
+            chunk_names.append(fourcc)
+
+            if fourcc == "VP8 ":
+                has_lossy = True
+            elif fourcc == "VP8L":
+                has_lossless = True
+            elif fourcc == "ANIM":
+                is_animated = True
+            elif fourcc == "ANMF" and payload_end - payload_start > 16:
+                is_animated = True
+                sub_offset = payload_start + 16
+                while sub_offset + 8 <= payload_end:
+                    handle.seek(sub_offset)
+                    sub_hdr = handle.read(8)
+                    if len(sub_hdr) < 8:
+                        break
+                    sub_fourcc = sub_hdr[:4].decode("ascii", errors="replace")
+                    sub_size = struct.unpack_from("<I", sub_hdr, 4)[0]
+                    if sub_fourcc == "VP8 ":
+                        has_lossy = True
+                    elif sub_fourcc == "VP8L":
+                        has_lossless = True
+                    next_sub = sub_offset + 8 + sub_size + (sub_size & 1)
+                    if next_sub <= sub_offset:
+                        break
+                    sub_offset = next_sub
+
+            next_offset = payload_start + chunk_size + (chunk_size & 1)
+            if next_offset <= offset:
+                break
+            offset = next_offset
+
+    return WebPInfo(
+        is_webp=True,
+        chunks=tuple(chunk_names),
+        has_lossy_vp8=has_lossy,
+        has_lossless_vp8l=has_lossless,
+        is_animated=is_animated,
+    )
