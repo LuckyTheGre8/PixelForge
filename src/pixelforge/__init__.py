@@ -15,10 +15,13 @@ from pixelforge.staging import (
     stage_source_file,
     validate_incoming_path,
 )
+from pixelforge.watcher import DebouncedWatcher, FileSignature
 from pixelforge.webp_inspect import WebPInfo, inspect_webp_bytes, inspect_webp_file
 
 __all__ = [
+    "DebouncedWatcher",
     "EncodeResult",
+    "FileSignature",
     "ImageCategory",
     "ImageProfile",
     "ManifestRecord",
