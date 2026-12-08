@@ -1,6 +1,8 @@
 """PixelForge local Image WebP workflow package."""
 
+from pixelforge.classifier import ImageCategory, ImageProfile, classify_image
 from pixelforge.config import PixelForgeConfig, WorkflowPaths
+from pixelforge.encoder import EncodeResult, encode_to_webp
 from pixelforge.manifest import ManifestRecord, ProcessingManifest
 from pixelforge.staging import (
     SourceValidationError,
@@ -16,6 +18,9 @@ from pixelforge.staging import (
 from pixelforge.webp_inspect import WebPInfo, inspect_webp_bytes, inspect_webp_file
 
 __all__ = [
+    "EncodeResult",
+    "ImageCategory",
+    "ImageProfile",
     "ManifestRecord",
     "PixelForgeConfig",
     "ProcessingManifest",
@@ -23,7 +28,9 @@ __all__ = [
     "StagedSource",
     "WebPInfo",
     "WorkflowPaths",
+    "classify_image",
     "cleanup_staged",
+    "encode_to_webp",
     "inspect_webp_bytes",
     "inspect_webp_file",
     "is_ignored_temp_file",
