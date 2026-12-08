@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import os
+from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def default_max_workers() -> int:
+    """Choose a balanced default worker thread count for local CPU cores."""
+    return max(1, min(8, os.cpu_count() or 2))
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +59,7 @@ class PixelForgeConfig:
     stability_checks: int = 2
     poll_interval_seconds: float = 0.25
     allow_symlinks: bool = False
+    max_workers: int = field(default_factory=default_max_workers)
 
     def __post_init__(self) -> None:
         if not 1 <= self.lossy_quality <= 100:
@@ -65,6 +72,8 @@ class PixelForgeConfig:
             raise ValueError("stability_checks must be at least 1")
         if self.poll_interval_seconds <= 0:
             raise ValueError("poll_interval_seconds must be positive")
+        if self.max_workers < 1:
+            raise ValueError("max_workers must be at least 1")
 
     @property
     def paths(self) -> WorkflowPaths:

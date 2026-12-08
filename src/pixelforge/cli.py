@@ -62,6 +62,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.75,
         help="Debounce window in seconds while watching (default: 0.75).",
     )
+    run_parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Worker threads for parallel conversion (default: auto).",
+    )
     return parser
 
 
@@ -76,12 +82,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "run":
-        config = PixelForgeConfig(
-            root_dir=args.root,
-            lossy_quality=args.quality,
-            webp_method=args.method,
-            debounce_seconds=args.debounce,
-        )
+        config_kwargs = {
+            "root_dir": args.root,
+            "lossy_quality": args.quality,
+            "webp_method": args.method,
+            "debounce_seconds": args.debounce,
+        }
+        if args.workers is not None:
+            config_kwargs["max_workers"] = args.workers
+        config = PixelForgeConfig(**config_kwargs)
         pipeline = PixelForgePipeline(config)
         if args.once:
             outcomes = pipeline.run_once()
