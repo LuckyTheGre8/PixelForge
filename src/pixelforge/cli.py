@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Sequence
 
 from pixelforge.config import PixelForgeConfig
+from pixelforge.pipeline import PixelForgePipeline
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,6 +28,34 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("."),
         help="Workspace root directory (default: current directory).",
     )
+
+    run_parser = subparsers.add_parser(
+        "run",
+        help="Run the incoming -> processing -> output WebP workflow.",
+    )
+    run_parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path("."),
+        help="Workspace root directory (default: current directory).",
+    )
+    run_parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Process current incoming files once and exit.",
+    )
+    run_parser.add_argument(
+        "--quality",
+        type=int,
+        default=82,
+        help="Lossy WebP quality for photographic images (1-100, default: 82).",
+    )
+    run_parser.add_argument(
+        "--debounce",
+        type=float,
+        default=0.75,
+        help="Debounce window in seconds while watching (default: 0.75).",
+    )
     return parser
 
 
@@ -38,6 +67,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "init":
         config = PixelForgeConfig(root_dir=args.root)
         config.paths.ensure_all()
+        return 0
+
+    if args.command == "run":
+        config = PixelForgeConfig(
+            root_dir=args.root,
+            lossy_quality=args.quality,
+            debounce_seconds=args.debounce,
+        )
+        pipeline = PixelForgePipeline(config)
+        if args.once:
+            outcomes = pipeline.run_once()
+            has_failure = any(o.status == "failed" for o in outcomes)
+            return 1 if has_failure else 0
+        try:
+            pipeline.watch()
+        except KeyboardInterrupt:
+            return 0
         return 0
 
     parser.error(f"Unknown command: {args.command}")

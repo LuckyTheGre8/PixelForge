@@ -4,6 +4,7 @@ from pixelforge.classifier import ImageCategory, ImageProfile, classify_image
 from pixelforge.config import PixelForgeConfig, WorkflowPaths
 from pixelforge.encoder import EncodeResult, encode_to_webp
 from pixelforge.manifest import ManifestRecord, ProcessingManifest
+from pixelforge.pipeline import PixelForgePipeline, ProcessOutcome, RecoveryReport
 from pixelforge.staging import (
     SourceValidationError,
     StagedSource,
@@ -26,7 +27,10 @@ __all__ = [
     "ImageProfile",
     "ManifestRecord",
     "PixelForgeConfig",
+    "PixelForgePipeline",
+    "ProcessOutcome",
     "ProcessingManifest",
+    "RecoveryReport",
     "SourceValidationError",
     "StagedSource",
     "WebPInfo",
